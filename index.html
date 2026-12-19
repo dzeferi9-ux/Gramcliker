@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TON Clicker</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: #0a1228; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #fff; overflow: hidden; user-select: none; display: flex; flex-direction: column; }
+  .page { flex: 1; display: none; flex-direction: column; align-items: center; justify-content: flex-start; overflow-y: auto; padding: 16px; }
+  .page.active { display: flex; }
+  #page-farm { justify-content: center; }
+  .toast { position: fixed; top: 14px; left: 50%; transform: translateX(-50%) translateY(-140%); padding: 10px 16px; border-radius: 14px; background: #10264d; border: 1px solid rgba(47,123,255,.6); color: #e6efff; font-size: 13px; font-weight: 600; box-shadow: 0 0 22px rgba(47,123,255,.4); z-index: 300; transition: transform .35s ease, opacity .35s ease; opacity: 0; max-width: 90vw; text-align: center; }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+  .toast.error { border-color: rgba(255,77,94,.7); box-shadow: 0 0 22px rgba(255,77,94,.45); }
+  .circle { width: 240px; height: 240px; border-radius: 50%; background: #10264d; border: 4px solid #2f7bff; display: flex; align-items: center; justify-content: center; margin-bottom: 22px; cursor: pointer; transition: transform .12s ease; }
+  .circle.press { transform: scale(.92); }
+  .circle.disabled { opacity: .5; cursor: default; }
+  .circle svg { width: 120px; height: 120px; }
+  .counter { padding: 6px 16px; border-radius: 999px; background: rgba(47,123,255,.12); border: 1px solid rgba(47,123,255,.35); color: #9cc4ff; font-size: 15px; font-weight: 500; }
+  .counter b { color: #fff; }
+  .popup { position: fixed; color: #4da6ff; font-size: 20px; font-weight: 700; pointer-events: none; animation: floatUp .8s ease-out forwards; z-index: 10; }
+  @keyframes floatUp { 0% { opacity: 1; transform: translateY(0) scale(1); } 100% { opacity: 0; transform: translateY(-70px) scale(1.15); } }
+  @keyframes incomeFly { 0% { opacity: 0; transform: translate(-50%, 0) scale(0.8); } 12% { opacity: 1; transform: translate(-50%, -6px) scale(1.05); } 100% { opacity: 0; transform: translate(-50%, -90px) scale(1.3); } }
+  .income-pop { position: absolute; color: #1fd66b; font-size: 20px; font-weight: 800; pointer-events: none; z-index: 200; white-space: nowrap; text-shadow: 0 0 12px rgba(31,214,107,0.9); animation: incomeFly 1.8s ease-out forwards; }
+  .title { font-size: 22px; font-weight: 700; margin-bottom: 18px; letter-spacing: 1px; color: #e6efff; text-shadow: 0 0 12px rgba(47,123,255,.6); }
+  .servers-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; max-width: 360px; }
+  .server-card { border-radius: 20px; padding: 18px 12px; display: flex; flex-direction: column; align-items: center; gap: 10px; cursor: pointer; border: 1px solid rgba(255,255,255,.12); }
+  .server-icon { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.35); border: 2px solid rgba(255,255,255,.35); }
+  .server-icon svg { width: 34px; height: 34px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .server-name { font-size: 15px; font-weight: 700; text-transform: uppercase; }
+  .server-sub { font-size: 11px; opacity: .8; }
+  .bronze { background: linear-gradient(160deg,#4a2c17,#a86432,#e0a06b); }
+  .silver { background: linear-gradient(160deg,#3a3f47,#8a929c,#d6dbe2); }
+  .gold { background: linear-gradient(160deg,#5c4308,#c79a1e,#ffe07a); }
+  .platinum { background: linear-gradient(160deg,#1f2a3a,#5f7c9c,#b9e0ff); }
+  .list-header { width: 100%; max-width: 380px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .btn { padding: 8px 14px; border-radius: 12px; background: rgba(47,123,255,.15); border: 1px solid rgba(47,123,255,.45); color: #cfe3ff; font-size: 13px; cursor: pointer; }
+  .btn-yellow { background: rgba(255,204,102,.12); border-color: rgba(255,204,102,.5); color: #ffd98a; }
+  .list-container { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 10px; padding-bottom: 20px; }
+  .list-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-radius: 16px; background: rgba(16,38,77,.75); border: 1px solid rgba(47,123,255,.25); cursor: pointer; }
+  .list-name { font-size: 14px; font-weight: 700; }
+  .list-stats { font-size: 11px; color: #9cc4ff; }
+  .list-price { font-size: 14px; font-weight: 700; color: #4da6ff; }
+  .rules-box { width: 100%; max-width: 380px; background: rgba(16,38,77,.75); border: 1px solid rgba(255,204,102,.45); border-radius: 18px; padding: 18px; }
+  .rules-title { font-size: 16px; font-weight: 800; color: #ffcc66; margin-bottom: 12px; text-align: center; }
+  .rules-text { font-size: 14px; line-height: 1.5; color: #dbe7ff; }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(2,6,18,.75); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 100; padding: 20px; }
+  .modal-overlay.active { display: flex; }
+  .modal { width: 100%; max-width: 340px; background: #0e1c3a; border: 1px solid rgba(47,123,255,.5); border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+  .modal-title { font-size: 16px; font-weight: 800; text-align: center; }
+  .modal-sub { font-size: 13px; color: #9cc4ff; margin-bottom: 6px; text-align: center; }
+  .modal-input { width: 100%; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,.06); border: 1px solid rgba(47,123,255,.35); color: #fff; font-size: 14px; outline: none; }
+  .modal-input::placeholder { color: #7f95bf; }
+  .wallet-row { display: flex; gap: 8px; align-items: center; }
+  .wallet-row .modal-input { flex: 1; font-size: 12px; }
+  .copy-btn { padding: 12px 12px; border-radius: 12px; background: rgba(47,123,255,.2); border: 1px solid rgba(47,123,255,.5); color: #cfe3ff; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  .copy-btn:active { transform: scale(.95); }
+  .yellow-note { background: rgba(255, 204, 102, .1); border: 1px solid rgba(255, 204, 102, .45); color: #ffe07a; font-size: 12px; line-height: 1.45; text-align: center; padding: 10px 12px; border-radius: 12px; }
+  .modal-btn { width: 100%; padding: 12px 0; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer; border: 1px solid transparent; }
+  .modal-btn.confirm { background: linear-gradient(160deg,#2f7bff,#1e56c9); color: #fff; }
+  .modal-btn.cancel { background: rgba(255,255,255,.06); color: #aab8d4; }
+  #page-profile { justify-content: flex-start; }
+  .profile-card { width: 100%; max-width: 380px; background: rgba(16,38,77,.75); border: 1px solid rgba(47,123,255,.3); border-radius: 20px; padding: 18px; display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+  .avatar { width: 64px; height: 64px; border-radius: 50%; background: linear-gradient(160deg,#2f7bff,#1e3f9e); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800; overflow: hidden; border: 2px solid rgba(255,255,255,.35); flex-shrink: 0; }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .profile-name { font-size: 17px; font-weight: 700; }
+  .profile-username { font-size: 12px; color: #9cc4ff; }
+  .balance-box { width: 100%; max-width: 380px; background: rgba(16,38,77,.75); border: 1px solid rgba(47,123,255,.3); border-radius: 20px; padding: 18px; text-align: center; margin-bottom: 16px; }
+  .balance-label { font-size: 12px; color: #9cc4ff; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 1px; }
+  .balance-value { font-size: 30px; font-weight: 800; color: #4da6ff; }
+  .balance-sub { font-size: 12px; color: #8aa7d6; margin-top: 6px; }
+  .money-actions { width: 100%; max-width: 380px; display: flex; gap: 12px; margin-bottom: 16px; }
+  .money-btn { flex: 1; padding: 14px 0; border-radius: 16px; font-size: 15px; font-weight: 800; cursor: pointer; border: 1px solid transparent; }
+  .deposit-btn { background: linear-gradient(160deg,#1fd66b,#0e9c4a); border-color: rgba(120,255,180,.6); color: #fff; box-shadow: 0 0 18px rgba(31,214,107,.5); }
+  .withdraw-btn { background: linear-gradient(160deg,#ff4d5e,#c9203a); border-color: rgba(255,150,160,.6); color: #fff; box-shadow: 0 0 18px rgba(255,77,94,.5); }
+  .money-btn:active { transform: scale(.97); }
+  .my-servers-btn { width: 100%; max-width: 380px; padding: 14px 0; border-radius: 16px; background: linear-gradient(160deg,#2f7bff,#1e56c9); border: 1px solid rgba(120,180,255,.6); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; margin-bottom: 12px; }
+  .upgrade-btn { width: 100%; max-width: 380px; padding: 14px 0; border-radius: 16px; background: rgba(47,123,255,.15); border: 1px solid rgba(47,123,255,.45); color: #cfe3ff; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .upgrade-item { width: 100%; max-width: 380px; display: flex; justify-content: space-between; align-items: center; padding: 14px; border-radius: 16px; background: rgba(16,38,77,.75); border: 1px solid rgba(47,123,255,.25); margin-bottom: 10px; }
+  .upgrade-info { display: flex; flex-direction: column; gap: 4px; }
+  .upgrade-name { font-size: 14px; font-weight: 700; }
+  .upgrade-desc { font-size: 11px; color: #9cc4ff; }
+  .upgrade-buy { padding: 10px 14px; border-radius: 12px; background: linear-gradient(160deg,#2f7bff,#1e56c9); border: 1px solid rgba(120,180,255,.6); color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .my-servers-list { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 10px; }
+  .my-server-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-radius: 16px; background: rgba(16,38,77,.75); border: 1px solid rgba(47,123,255,.25); cursor: pointer; }
+  .my-server-name { font-size: 14px; font-weight: 700; }
+  .my-server-income { font-size: 13px; font-weight: 700; color: #4da6ff; }
+  .empty-text { font-size: 14px; color: #8aa7d6; text-align: center; margin-top: 20px; }
+  .chart-box { width: 100%; max-width: 380px; background: rgba(16,38,77,.75); border: 1px solid rgba(47,123,255,.3); border-radius: 20px; padding: 14px; margin-bottom: 14px; position: relative; overflow: visible; }
+  .chart-box canvas { width: 100%; height: 200px; display: block; }
+  .chart-info { display: flex; justify-content: space-between; margin-top: 10px; font-size: 12px; color: #9cc4ff; }
+  .chart-income { font-size: 15px; font-weight: 800; color: #4da6ff; }
+  .hash-box { width: 100%; max-width: 380px; background: rgba(0,0,0,.28); border: 1px solid rgba(47,123,255,.3); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .hash-item { font-size: 13px; color: #9cc4ff; letter-spacing: .5px; padding: 6px 10px; border-radius: 10px; background: rgba(47,123,255,.08); border: 1px solid rgba(47,123,255,.18); }
+  #page-admin { justify-content: flex-start; background: #080b12; }
+  .admin-block { width: 100%; max-width: 380px; background: #0b1120; border: 1px solid rgba(255,255,255,.08); border-radius: 20px; padding: 18px; margin-bottom: 14px; }
+  .admin-block-title { font-size: 17px; font-weight: 700; margin-bottom: 14px; }
+  .admin-label { font-size: 12px; color: #7f8ba3; margin-bottom: 6px; margin-top: 10px; }
+  .admin-input, .admin-select { width: 100%; padding: 14px 14px; border-radius: 12px; background: #070a12; border: 1px solid rgba(255,255,255,.08); color: #fff; font-size: 15px; outline: none; margin-bottom: 4px; }
+  .admin-input::placeholder { color: #5f6b80; }
+  .admin-btn-yellow { width: 100%; margin-top: 14px; padding: 16px 0; border-radius: 14px; background: #d9a23a; border: none; color: #1a1206; font-size: 16px; font-weight: 800; cursor: pointer; }
+  .admin-btn-yellow:active { transform: scale(.98); }
+  .nav { display: flex; justify-content: space-around; align-items: center; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: rgba(8,16,36,.95); border-top: 1px solid rgba(47,123,255,.18); }
+  .nav-btn { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 10px 0; margin: 0 4px; border-radius: 16px; background: transparent; border: 1px solid transparent; color: #5f7aa8; font-size: 12px; font-weight: 500; cursor: pointer; }
+  .nav-btn svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .nav-btn.active { color: #fff; background: rgba(47,123,255,.15); border-color: rgba(47,123,255,.5); }
+  .loading-overlay { position: fixed; inset: 0; background: #0a1228; display: flex; align-items: center; justify-content: center; z-index: 999; font-size: 15px; color: #9cc4ff; }
+</style>
+</head>
+<body>
+
+  <div class="loading-overlay" id="loading">Загрузка...</div>
+  <div class="toast" id="toast"></div>
+
+  <div class="page active" id="page-farm">
+    <div class="circle" id="circle">
+      <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+        <g fill="none" stroke="#ffffff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M20 28 H80 L50 78 Z"/>
+          <line x1="50" y1="28" x2="50" y2="78"/>
+        </g>
+      </svg>
+    </div>
+    <div class="counter" id="counter"><b>0</b> / 100</div>
+  </div>
+
+  <div class="page" id="page-servers">
+    <div class="title">СЕРВЕРА</div>
+    <div class="servers-grid">
+      <div class="server-card bronze" onclick="openServerList('bronze')">
+        <div class="server-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r="1"/><circle cx="7" cy="17" r="1"/></svg></div>
+        <div class="server-name">Бронза</div>
+        <div class="server-sub">Базовый сервер</div>
+      </div>
+      <div class="server-card silver" onclick="openServerList('silver')">
+        <div class="server-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r="1"/><circle cx="7" cy="17" r="1"/></svg></div>
+        <div class="server-name">Сильвер</div>
+        <div class="server-sub">Ускоренный сервер</div>
+      </div>
+      <div class="server-card gold" onclick="openServerList('gold')">
+        <div class="server-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r="1"/><circle cx="7" cy="17" r="1"/></svg></div>
+        <div class="server-name">Голд</div>
+        <div class="server-sub">Премиум сервер</div>
+      </div>
+      <div class="server-card platinum" onclick="openServerList('platinum')">
+        <div class="server-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r="1"/><circle cx="7" cy="17" r="1"/></svg></div>
+        <div class="server-name">Платинум</div>
+        <div class="server-sub">Максимальный сервер</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-server-list">
+    <div class="list-header">
+      <button class="btn" onclick="showPage('servers')">← Назад</button>
+      <button class="btn btn-yellow" onclick="showPage('rules')">Правила</button>
+    </div>
+    <div class="title" id="list-title">СЕРВЕРА</div>
+    <div class="list-container" id="list-container"></div>
+  </div>
+
+  <div class="page" id="page-rules">
+    <div class="list-header">
+      <button class="btn" onclick="showPage('server-list')">← Назад</button>
+      <div></div>
+    </div>
+    <div class="title">ПРАВИЛА</div>
+    <div class="rules-box">
+      <div class="rules-title">АРЕНДА СЕРВЕРА</div>
+      <div class="rules-text">
+        ВНИМАНИЕ !!!<br><br>
+        Вы арендуете сервер на 1 месяц. После окончания месяца сервер пропадает, и его нужно будет арендовать заново.
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-profile">
+    <div class="title" id="profile-title">ПРОФИЛЬ</div>
+    <div class="profile-card">
+      <div class="avatar" id="avatar">П</div>
+      <div>
+        <div class="profile-name" id="profile-name">Пользователь</div>
+        <div class="profile-username" id="profile-username">@username</div>
+      </div>
+    </div>
+    <div class="balance-box">
+      <div class="balance-label">Баланс</div>
+      <div class="balance-value" id="balance-value">0.000 TON</div>
+      <div class="balance-sub" id="balance-sub">Кликов: 0 · Серверов: 0</div>
+    </div>
+    <div class="money-actions">
+      <button class="money-btn deposit-btn" onclick="openDeposit()">Внести</button>
+      <button class="money-btn withdraw-btn" onclick="openWithdraw()">Вывод</button>
+    </div>
+    <button class="my-servers-btn" onclick="openMyServers()">Мои сервера</button>
+    <button class="upgrade-btn" onclick="openUpgrades()">Улучшения</button>
+  </div>
+
+  <div class="page" id="page-upgrades">
+    <div class="list-header">
+      <button class="btn" onclick="showPage('profile')">← Назад</button>
+      <div></div>
+    </div>
+    <div class="title">УЛУЧШЕНИЯ</div>
+    <div class="upgrade-item">
+      <div class="upgrade-info">
+        <div class="upgrade-name">Доход за клик</div>
+        <div class="upgrade-desc" id="click-upgrade-desc">Сейчас: +0.002 TON</div>
+      </div>
+      <button class="upgrade-buy" onclick="buyClickUpgrade()" id="click-upgrade-btn">50 TON</button>
+    </div>
+    <div class="upgrade-item">
+      <div class="upgrade-info">
+        <div class="upgrade-name">Лимит кликов</div>
+        <div class="upgrade-desc" id="limit-upgrade-desc">Сейчас: 100</div>
+      </div>
+      <button class="upgrade-buy" onclick="buyLimitUpgrade()" id="limit-upgrade-btn">100 TON</button>
+    </div>
+  </div>
+
+  <div class="page" id="page-my-servers">
+    <div class="list-header">
+      <button class="btn" onclick="showPage('profile')">← Назад</button>
+      <div></div>
+    </div>
+    <div class="title">МОИ СЕРВЕРА</div>
+    <div class="my-servers-list" id="my-servers-list"></div>
+  </div>
+
+  <div class="page" id="page-server-chart">
+    <div class="list-header">
+      <button class="btn" onclick="openMyServers()">← Назад</button>
+      <div></div>
+    </div>
+    <div class="title" id="chart-title">СЕРВЕР</div>
+    <div class="chart-box" id="chart-box">
+      <canvas id="chart-canvas"></canvas>
+      <div class="chart-info">
+        <span id="chart-price">—</span>
+        <span class="chart-income" id="chart-income">—</span>
+      </div>
+    </div>
+    <div class="hash-box" id="hash-box"></div>
+  </div>
+
+  <div class="page" id="page-admin">
+    <div class="list-header">
+      <button class="btn" onclick="showPage('profile')">← Назад</button>
+      <div></div>
+    </div>
+    <div class="title">АДМИН-ПАНЕЛЬ</div>
+
+    <div class="admin-block">
+      <div class="admin-block-title">Начислить баланс по ID</div>
+      <div class="admin-label">ID Игрока</div>
+      <input class="admin-input" id="admin-balance-id" type="text" placeholder="Например: 1406826437">
+      <div class="admin-label">Сумма (TON)</div>
+      <input class="admin-input" id="admin-balance-amount" type="number" placeholder="Например: 200">
+      <button class="admin-btn-yellow" onclick="adminAddBalance()">Начислить</button>
+    </div>
+
+    <div class="admin-block">
+      <div class="admin-block-title">Выдать сервер по ID</div>
+      <div class="admin-label">ID Игрока</div>
+      <input class="admin-input" id="admin-server-id" type="text" placeholder="Например: 1406826437">
+      <div class="admin-label">Категория</div>
+      <select class="admin-input admin-select" id="admin-server-type">
+        <option value="bronze">Бронза</option>
+        <option value="silver">Сильвер</option>
+        <option value="gold">Голд</option>
+        <option value="platinum">Платинум</option>
+      </select>
+      <div class="admin-label">Номер (1-10)</div>
+      <input class="admin-input" id="admin-server-num" type="number" min="1" max="10" value="1">
+      <button class="admin-btn-yellow" onclick="adminGiveServer()">Выдать</button>
+    </div>
+
+    <div class="admin-block">
+      <div class="admin-block-title">Тест себе</div>
+      <button class="admin-btn-yellow" onclick="testAddBalance(1000)">+1000 TON</button>
+      <button class="admin-btn-yellow" style="background:#c9203a;color:#fff;" onclick="adminClearServers()">Удалить все сервера</button>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <button class="nav-btn active" data-page="farm" onclick="showPage('farm')">
+      <svg viewBox="0 0 24 24"><path d="M12 2v6"/><path d="M5 8h14l-2 12H7L5 8z"/><path d="M9 12h6"/></svg>
+      Фарм
+    </button>
+    <button class="nav-btn" data-page="servers" onclick="showPage('servers')">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r="1"/><circle cx="7" cy="17" r="1"/></svg>
+      Сервера
+    </button>
+    <button class="nav-btn" data-page="profile" onclick="showPage('profile')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+      Профиль
+    </button>
+  </nav>
+
+  <div class="modal-overlay" id="rent-modal">
+    <div class="modal">
+      <div class="modal-title">Аренда сервера</div>
+      <div class="modal-sub" id="rent-sub"></div>
+      <button class="modal-btn confirm" onclick="confirmRent()">Арендовать</button>
+      <button class="modal-btn cancel" onclick="closeModal('rent-modal')">Отмена</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="deposit-modal">
+    <div class="modal">
+      <div class="modal-title">Внести TON</div>
+      <input class="modal-input" id="deposit-amount" type="number" placeholder="Сколько TON вы хотите внести (мин. 15)">
+      <div class="wallet-row">
+        <input class="modal-input" id="deposit-wallet" type="text" value="UQCyUfzRqLDg68BGi3JLXe38nXGnY64XVP1qL86IqiQfFboC" readonly>
+        <button class="copy-btn" onclick="copyWallet()">Копировать</button>
+      </div>
+      <div class="yellow-note">
+        ⚠️ Минимальная сумма пополнения — 15 TON.<br>
+        После перевода скиньте скриншот и ваш ID профиля: @Besbahenyy
+      </div>
+      <button class="modal-btn confirm" onclick="submitDeposit()">Ок</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="withdraw-modal">
+    <div class="modal">
+      <div class="modal-title">Вывод TON</div>
+      <input class="modal-input" id="withdraw-amount" type="number" placeholder="Сколько TON хотите вывести">
+      <input class="modal-input" id="withdraw-wallet" type="text" placeholder="Адрес вашего кошелька">
+      <button class="modal-btn confirm" onclick="submitWithdraw()">Создать заявку</button>
+      <button class="modal-btn cancel" onclick="closeModal('withdraw-modal')">Отмена</button>
+    </div>
+  </div>
+
+<script>
+  // ===== КОНСТАНТЫ =====
+  const SUPABASE_URL = 'https://hlhtgzxppoogeozytoos.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_G3Ekh6lJoJXLQbY6vsVMEA_jZoLsZWi';
+  const ADMIN_ID = 1406826437;
+  const START_BALANCE = 0;
+  const DAY = 24 * 60 * 60 * 1000;
+
+  const { createClient } = supabase;
+  const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  const tg = window.Telegram && window.Telegram.WebApp;
+  if (tg) tg.ready();
+  const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+  const MY_ID = tgUser ? Number(tgUser.id) : null;
+  const isAdmin = MY_ID === ADMIN_ID;
+
+  // ===== STATE =====
+  let user = null;          // строка из таблицы users
+  let rented = [];          // строки из таблицы servers
+  let pendingRent = null;
+  let currentChartServer = null;
+
+  const serverData = {
+    bronze: { title: 'Бронза', items: [
+      { n: 1, price: 5, month: 8 }, { n: 2, price: 10, month: 16 }, { n: 3, price: 15, month: 24 },
+      { n: 4, price: 20, month: 32 }, { n: 5, price: 25, month: 40 }, { n: 6, price: 30, month: 48 },
+      { n: 7, price: 35, month: 56 }, { n: 8, price: 40, month: 64 }, { n: 9, price: 45, month: 72 },
+      { n: 10, price: 50, month: 80 }
+    ]},
+    silver: { title: 'Сильвер', items: [
+      { n: 1, price: 100, month: 160 }, { n: 2, price: 150, month: 240 }, { n: 3, price: 200, month: 320 },
+      { n: 4, price: 250, month: 400 }, { n: 5, price: 300, month: 480 }, { n: 6, price: 350, month: 560 },
+      { n: 7, price: 400, month: 640 }, { n: 8, price: 450, month: 720 }, { n: 9, price: 500, month: 800 },
+      { n: 10, price: 550, month: 880 }
+    ]},
+    gold: { title: 'Голд', items: [
+      { n: 1, price: 500, month: 800 }, { n: 2, price: 600, month: 960 }, { n: 3, price: 700, month: 1120 },
+      { n: 4, price: 800, month: 1280 }, { n: 5, price: 900, month: 1440 }, { n: 6, price: 1000, month: 1600 },
+      { n: 7, price: 1100, month: 1760 }, { n: 8, price: 1200, month: 1920 }, { n: 9, price: 1300, month: 2080 },
+      { n: 10, price: 1400, month: 2240 }
+    ]},
+    platinum: { title: 'Платинум', items: [
+      { n: 1, price: 2000, month: 3200 }, { n: 2, price: 2200, month: 3520 }, { n: 3, price: 2400, month: 3840 },
+      { n: 4, price: 2600, month: 4160 }, { n: 5, price: 2800, month: 4480 }, { n: 6, price: 3000, month: 4800 },
+      { n: 7, price: 3200, month: 5120 }, { n: 8, price: 3400, month: 5440 }, { n: 9, price: 3600, month: 5760 },
+      { n: 10, price: 3800, month: 6080 }
+    ]}
+  };
+
+  // ===== HELPERS =====
+  function showToast(text, isError) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.toggle('error', !!isError);
+    el.classList.add('show');
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => el.classList.remove('show'), 4000);
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('active');
+  }
+
+  // ===== SUPABASE =====
+  async function initUser() {
+    if (!MY_ID) { showToast('Открой через Telegram', true); return; }
+
+    // пытаемся найти
+    let { data, error } = await db.from('users').select('*').eq('id', MY_ID).maybeSingle();
+    if (error) { console.error(error); showToast('Ошибка БД', true); return; }
+
+    if (!data) {
+      const now = Date.now();
+      const { data: created, error: insErr } = await db.from('users').insert({
+        id: MY_ID,
+        balance: 0,
+        clicks: 0,
+        click_limit: 100,
+        reward_per_click: 0.002,
+        last_click_reset: now,
+        bonus_balance: 0,
+        last_income_tick: now,
+        click_level: 1,
+        limit_level: 1
+      }).select().single();
+      if (insErr) { console.error(insErr); showToast('Ошибка создания', true); return; }
+      data = created;
+    }
+    user = data;
+  }
+
+  async function loadServers() {
+    const { data, error } = await db.from('servers').select('*').eq('user_id', MY_ID);
+    if (error) { console.error(error); return; }
+    rented = data || [];
+  }
+
+  async function saveUser(fields) {
+    if (!user) return;
+    Object.assign(user, fields);
+    const { error } = await db.from('users').update(fields).eq('id', MY_ID);
+    if (error) console.error(error);
+  }
+
+  async function saveServer(server) {
+    await db.from('servers').update({
+      paid: server.paid,
+      rented_at: server.rented_at
+    }).eq('id', server.id);
+  }
+
+  // ===== ОФФЛАЙН-ДОХОД =====
+  async function accrueIncome() {
+    if (!user) return;
+    const now = Date.now();
+    const last = Number(user.last_income_tick) || now;
+    const elapsed = now - last;
+    if (elapsed <= 0) { await saveUser({ last_income_tick: now }); return; }
+
+    let changedServers = [];
+    let totalIncome = 0;
+
+    for (const s of rented) {
+      const rentedAt = Number(s.rented_at);
+      const expireAt = rentedAt + 30 * DAY;
+      const from = Math.max(last, rentedAt);
+      const to = Math.min(now, expireAt);
+      const activeMs = Math.max(0, to - from);
+      if (activeMs <= 0) continue;
+
+      const perDay = Number(s.month) / 30;
+      const income = perDay * (activeMs / DAY);
+      if (income > 0) {
+        s.paid = Number(s.paid || 0) + income;
+        totalIncome += income;
+        changedServers.push(s);
+      }
+    }
+
+    if (changedServers.length > 0) {
+      for (const s of changedServers) await saveServer(s);
+      user.balance = Number(user.balance || 0) + totalIncome;
+      user.last_income_tick = now;
+      await saveUser({ balance: user.balance, last_income_tick: now });
+    } else {
+      await saveUser({ last_income_tick: now });
+    }
+  }
+
+  // удаляет сервера старше 30 дней
+  async function removeExpiredServers() {
+    const now = Date.now();
+    const expired = rented.filter(s => now - Number(s.rented_at) >= 30 * DAY);
+    if (expired.length === 0) return;
+    for (const s of expired) {
+      await db.from('servers').delete().eq('id', s.id);
+    }
+    rented = rented.filter(s => now - Number(s.rented_at) < 30 * DAY);
+  }
+
+  // ===== ДНЕВНОЙ СБРОС КЛИКОВ =====
+  async function checkDailyReset() {
+    if (!user) return;
+    const now = Date.now();
+    if (now - Number(user.last_click_reset) >= DAY) {
+      user.clicks = 0;
+      user.last_click_reset = now;
+      await saveUser({ clicks: 0, last_click_reset: now });
+      updateCounter();
+      updateBalance();
+    }
+  }
+
+  // ===== UI =====
+  function updateBalance() {
+    const bv = document.getElementById('balance-value');
+    const bs = document.getElementById('balance-sub');
+    if (bv) bv.textContent = Number(user?.balance || 0).toFixed(3) + ' TON';
+    if (bs) bs.textContent = `Кликов: ${user?.clicks || 0} · Серверов: ${rented.length}`;
+  }
+
+  function updateCounter() {
+    const counter = document.getElementById('counter');
+    const circle = document.getElementById('circle');
+    if (counter) counter.innerHTML = `<b>${user?.clicks || 0}</b> / ${user?.click_limit || 100}`;
+    if (circle) circle.classList.toggle('disabled', (user?.clicks || 0) >= (user?.click_limit || 100));
+  }
+
+  function updateProfile() {
+    const u = tgUser;
+    if (u) {
+      const nameEl = document.getElementById('profile-name');
+      const usernameEl = document.getElementById('profile-username');
+      const avatarEl = document.getElementById('avatar');
+      if (nameEl) nameEl.textContent = ((u.first_name || '') + ' ' + (u.last_name || '')).trim() || 'Пользователь';
+      if (usernameEl) usernameEl.textContent = u.username ? '@' + u.username : '';
+      if (avatarEl && u.photo_url) avatarEl.innerHTML = `<img src="${u.photo_url}" alt="">`;
+      else if (avatarEl) avatarEl.textContent = (u.first_name || 'П')[0].toUpperCase();
+    }
+  }
+
+  function updateUpgradeUI() {
+    document.getElementById('click-upgrade-desc').textContent = `Сейчас: +${Number(user?.reward_per_click || 0.002).toFixed(4)} TON`;
+    document.getElementById('limit-upgrade-desc').textContent = `Сейчас: ${user?.click_limit || 100}`;
+    document.getElementById('click-upgrade-btn').textContent = `${50 * (user?.click_level || 1)} TON`;
+    document.getElementById('limit-upgrade-btn').textContent = `${100 * (user?.limit_level || 1)} TON`;
+  }
+
+  // ===== НАВИГАЦИЯ =====
+  function showPage(name) {
+    if (name === 'admin' && !isAdmin) return;
+    if (name !== 'server-chart') stopChartTimers();
+
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    const target = document.getElementById('page-' + name);
+    if (target) target.classList.add('active');
+
+    const navMap = {
+      'server-list': 'servers', 'rules': 'servers', 'servers': 'servers',
+      'farm': 'farm', 'profile': 'profile', 'my-servers': 'profile',
+      'server-chart': 'profile', 'upgrades': 'profile', 'admin': 'profile'
+    };
+    document.querySelectorAll('.nav-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.page === (navMap[name] || name));
+    });
+  }
+
+  // ===== КЛИКИ =====
+  const circle = document.getElementById('circle');
+  if (circle) {
+    circle.addEventListener('click', async (e) => {
+      await checkDailyReset();
+      if (!user || user.clicks >= user.click_limit) return;
+
+      user.clicks++;
+      user.balance = Number(user.balance || 0) + Number(user.reward_per_click);
+      updateCounter();
+      updateBalance();
+
+      await saveUser({ clicks: user.clicks, balance: user.balance });
+
+      circle.classList.add('press');
+      setTimeout(() => circle.classList.remove('press'), 120);
+
+      const popup = document.createElement('div');
+      popup.className = 'popup';
+      popup.textContent = `+${user.reward_per_click} TON`;
+      popup.style.left = `${e.clientX - 40}px`;
+      popup.style.top  = `${e.clientY - 20}px`;
+      document.body.appendChild(popup);
+      setTimeout(() => popup.remove(), 800);
+    });
+  }
+
+  // ===== СПИСОК СЕРВЕРОВ =====
+  function openServerList(type) {
+    removeExpiredServers();
+    const data = serverData[type];
+    document.getElementById('list-title').textContent = data.title.toUpperCase();
+    const container = document.getElementById('list-container');
+    container.innerHTML = '';
+
+    data.items.forEach(item => {
+      const day = (item.month / 30).toFixed(2);
+      const owned = rented.some(s => s.server_key === type + '_' + item.n);
+      const el = document.createElement('div');
+      el.className = 'list-item';
+      el.innerHTML = `
+        <div>
+          <div class="list-name">#${item.n} сервер ${owned ? '· арендован' : ''}</div>
+          <div class="list-stats">Доход: ${item.month} TON/мес · ${day} TON/день</div>
+        </div>
+        <div class="list-price">${item.price} TON</div>
+      `;
+      el.addEventListener('click', () => openRentModal(type, item));
+      container.appendChild(el);
+    });
+
+    showPage('server-list');
+  }
+
+  function openRentModal(type, item) {
+    const key = type + '_' + item.n;
+    if (rented.some(s => s.server_key === key)) {
+      showToast('Этот сервер уже арендован', true);
+      return;
+    }
+    pendingRent = { type, n: item.n, price: item.price, month: item.month, key };
+    document.getElementById('rent-sub').textContent = `#${item.n} сервер · ${item.price} TON`;
+    document.getElementById('rent-modal').classList.add('active');
+  }
+
+  async function confirmRent() {
+    if (!pendingRent) return;
+    await accrueIncome();
+
+    const balance = Number(user?.balance || 0);
+    if (balance < pendingRent.price) {
+      closeModal('rent-modal');
+      showToast('Недостаточно средств', true);
+      pendingRent = null;
+      return;
+    }
+
+    const now = Date.now();
+    user.balance = balance - pendingRent.price;
+    await saveUser({ balance: user.balance });
+
+    const { data, error } = await db.from('servers').insert({
+      user_id: MY_ID,
+      server_key: pendingRent.key,
+      type: pendingRent.type,
+      n: pendingRent.n,
+      price: pendingRent.price,
+      month: pendingRent.month,
+      rented_at: now,
+      paid: 0
+    }).select().single();
+
+    if (error) {
+      console.error(error);
+      user.balance += pendingRent.price; // откат
+      await saveUser({ balance: user.balance });
+      showToast('Ошибка аренды', true);
+      closeModal('rent-modal');
+      pendingRent = null;
+      return;
+    }
+
+    rented.push(data);
+    updateBalance();
+    showToast(`Вы арендовали ${serverData[pendingRent.type].title} #${pendingRent.n}`);
+    closeModal('rent-modal');
+    pendingRent = null;
+  }
+
+  // ===== МОИ СЕРВЕРА =====
+  async function openMyServers() {
+    await removeExpiredServers();
+    await accrueIncome();
+    updateBalance();
+
+    const list = document.getElementById('my-servers-list');
+    list.innerHTML = '';
+
+    if (rented.length === 0) {
+      list.innerHTML = '<div class="empty-text">У вас пока нет арендованных серверов</div>';
+    } else {
+      rented.forEach((s) => {
+        const title = serverData[s.type]?.title || s.type;
+        const el = document.createElement('div');
+        el.className = 'my-server-item';
+        el.innerHTML = `
+          <div><div class="my-server-name">${title} #${s.n}</div></div>
+          <div class="my-server-income">+${(Number(s.month) / 30).toFixed(2)} TON/день</div>
+        `;
+        el.addEventListener('click', () => openServerChart(s.id));
+        list.appendChild(el);
+      });
+    }
+    showPage('my-servers');
+  }
+
+  // ===== УЛУЧШЕНИЯ =====
+  function openUpgrades() {
+    updateUpgradeUI();
+    showPage('upgrades');
+  }
+
+  async function buyClickUpgrade() {
+    await accrueIncome();
+    const cost = 50 * (user.click_level || 1);
+    if (Number(user.balance) < cost) { showToast('Недостаточно средств', true); return; }
+    user.click_level++;
+    user.reward_per_click = +(0.002 * user.click_level).toFixed(4);
+    user.balance = Number(user.balance) - cost;
+    await saveUser({
+      click_level: user.click_level,
+      reward_per_click: user.reward_per_click,
+      balance: user.balance
+    });
+    updateBalance();
+    updateUpgradeUI();
+    showToast(`Доход за клик: +${user.reward_per_click} TON`);
+  }
+
+  async function buyLimitUpgrade() {
+    await accrueIncome();
+    const cost = 100 * (user.limit_level || 1);
+    if (Number(user.balance) < cost) { showToast('Недостаточно средств', true); return; }
+    user.limit_level++;
+    user.click_limit = 100 * user.limit_level;
+    user.balance = Number(user.balance) - cost;
+    await saveUser({
+      limit_level: user.limit_level,
+      click_limit: user.click_limit,
+      balance: user.balance
+    });
+    updateBalance();
+    updateUpgradeUI();
+    updateCounter();
+    showToast(`Лимит кликов: ${user.click_limit}`);
+  }
+
+  // ===== ГРАФИК =====
+  let chartAnimation = null;
+  let hashAnimation = null;
+  let dropTimer = null;
+
+  function stopChartTimers() {
+    if (chartAnimation) { clearInterval(chartAnimation); chartAnimation = null; }
+    if (hashAnimation) { clearInterval(hashAnimation); hashAnimation = null; }
+    if (dropTimer) { clearInterval(dropTimer); dropTimer = null; }
+  }
+
+  async function openServerChart(serverId) {
+    await removeExpiredServers();
+    await accrueIncome();
+    currentChartServer = rented.find(s => s.id === serverId);
+    if (!currentChartServer) { showToast('Сервер не найден', true); return; }
+
+    const s = currentChartServer;
+    const title = serverData[s.type]?.title || s.type;
+    document.getElementById('chart-title').textContent = `${title} #${s.n}`;
+    const day = (Number(s.month) / 30).toFixed(2);
+    document.getElementById('chart-income').textContent = `+${day} TON/день · ${s.month} TON/мес`;
+    document.getElementById('chart-price').textContent = `${s.price} TON`;
+
+    showPage('server-chart');
+    stopChartTimers();
+    drawChart();
+    renderHashes();
+    startHashRotation();
+    startDropLoop();
+  }
+
+  function spawnIncomePopup(amount, xPercent, yPercent) {
+    const box = document.getElementById('chart-box');
+    if (!box) return;
+    const pop = document.createElement('div');
+    pop.className = 'income-pop';
+    pop.textContent = `+${amount} TON`;
+    pop.style.left = xPercent + '%';
+    pop.style.top = yPercent + '%';
+    box.appendChild(pop);
+    setTimeout(() => pop.remove(), 1800);
+  }
+
+  function startDropLoop() {
+    if (dropTimer) clearInterval(dropTimer);
+    dropTimer = setInterval(async () => {
+      if (!currentChartServer) return;
+      await accrueIncome();
+      updateBalance();
+      const perDay = Number(currentChartServer.month) / 30;
+      const chunk = perDay * (0.0005 + Math.random() * 0.0015);
+      const xPercent = 20 + Math.random() * 65;
+      const yPercent = 25 + Math.random() * 35;
+      spawnIncomePopup(chunk.toFixed(5), xPercent, yPercent);
+    }, 1200);
+  }
+
+  function drawChart() {
+    const canvas = document.getElementById('chart-canvas');
+    if (!canvas) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const N = 90;
+    const points = [];
+    let value = 50, vel = 0;
+    for (let i = 0; i < N; i++) {
+      vel += (Math.random() - 0.5) * 1.2; vel *= 0.93;
+      value += vel; value = Math.max(15, Math.min(85, value));
+      points.push(value);
+    }
+    const secondary = [];
+    let sv = 50;
+    for (let i = 0; i < N; i++) {
+      if (Math.random() < 0.35) sv += (Math.random() - 0.5) * 40;
+      else sv += (Math.random() - 0.5) * 6;
+      sv = Math.max(10, Math.min(90, sv));
+      secondary.push(sv);
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(47,123,255,0.12)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 4; i++) {
+        const y = (h / 4) * i;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+      ctx.beginPath();
+      secondary.forEach((p, i) => {
+        const x = (w / (N - 1)) * i, y = h - (p / 100) * h;
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = 'rgba(77,166,255,0.35)';
+      ctx.lineWidth = 1.2; ctx.lineJoin = 'round'; ctx.stroke();
+      ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath();
+      ctx.fillStyle = 'rgba(77,166,255,0.04)'; ctx.fill();
+
+      ctx.beginPath();
+      points.forEach((p, i) => {
+        const x = (w / (N - 1)) * i, y = h - (p / 100) * h;
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = '#4da6ff'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.stroke();
+      ctx.strokeStyle = 'rgba(77,166,255,0.35)'; ctx.lineWidth = 8; ctx.stroke();
+    }
+    render();
+
+    if (chartAnimation) clearInterval(chartAnimation);
+    chartAnimation = setInterval(() => {
+      points.shift();
+      let next = points[points.length - 1] + (Math.random() - 0.5) * 3.5;
+      next = Math.max(15, Math.min(85, next));
+      points.push(next);
+      secondary.shift();
+      let slast = secondary[secondary.length - 1];
+      slast += (Math.random() < 0.35) ? (Math.random() - 0.5) * 40 : (Math.random() - 0.5) * 6;
+      slast = Math.max(10, Math.min(90, slast));
+      secondary.push(slast);
+      render();
+    }, 120);
+  }
+
+  function randHash() { return '#' + Math.floor(1000000000 + Math.random() * 9000000000); }
+  function renderHashes() {
+    const box = document.getElementById('hash-box');
+    box.innerHTML = '';
+    for (let i = 0; i < 8; i++) {
+      const el = document.createElement('div');
+      el.className = 'hash-item';
+      el.textContent = randHash();
+      box.appendChild(el);
+    }
+  }
+  function startHashRotation() {
+    if (hashAnimation) clearInterval(hashAnimation);
+    hashAnimation = setInterval(renderHashes, 5000);
+  }
+
+  // ===== ВНЕСТИ / ВЫВОД =====
+  function openDeposit() { document.getElementById('deposit-modal').classList.add('active'); }
+  function submitDeposit() {
+    const input = document.getElementById('deposit-amount');
+    const value = parseFloat(input.value);
+    if (!value || isNaN(value)) { showToast('Введите сумму', true); return; }
+    if (value < 15) { showToast('Минимальная сумма — 15 TON', true); return; }
+    closeModal('deposit-modal');
+    showToast('Заявка на пополнение отправлена. Ожидайте подтверждения');
+    input.value = '';
+  }
+  function copyWallet() {
+    const input = document.getElementById('deposit-wallet');
+    input.select(); input.setSelectionRange(0, 99999);
+    navigator.clipboard.writeText(input.value).then(() => showToast('Адрес скопирован')).catch(() => {
+      document.execCommand('copy'); showToast('Адрес скопирован');
+    });
+  }
+  function openWithdraw() { document.getElementById('withdraw-modal').classList.add('active'); }
+  function submitWithdraw() {
+    closeModal('withdraw-modal');
+    showToast('Ваша заявка одобрена, ждите 72 часа, мы всё тщательно проверяем');
+    document.getElementById('withdraw-amount').value = '';
+    document.getElementById('withdraw-wallet').value = '';
+  }
+
+  // ===== АДМИН =====
+  async function testAddBalance(amount) {
+    if (!isAdmin) return;
+    await saveUser({ bonus_balance: Number(user.bonus_balance || 0) + amount });
+    showToast(`+${amount} TON (тест)`);
+  }
+
+  async function adminAddBalance() {
+    if (!isAdmin) return;
+    const id = document.getElementById('admin-balance-id').value.trim();
+    const amount = parseFloat(document.getElementById('admin-balance-amount').value);
+    if (!id || !amount || isNaN(amount)) { showToast('Заполните ID и сумму', true); return; }
+
+    // начисляем в поле balance любому игроку
+    const { data: target, error: getErr } = await db.from('users').select('*').eq('id', Number(id)).maybeSingle();
+    if (getErr) { console.error(getErr); showToast('Ошибка БД', true); return; }
+
+    if (!target) {
+      // создаём игрока, если его нет
+      const { error: insErr } = await db.from('users').insert({
+        id: Number(id),
+        balance: amount,
+        last_click_reset: Date.now(),
+        last_income_tick: Date.now()
+      });
+      if (insErr) { console.error(insErr); showToast('Не удалось создать', true); return; }
+    } else {
+      const { error: updErr } = await db.from('users').update({
+        balance: Number(target.balance || 0) + amount
+      }).eq('id', Number(id));
+      if (updErr) { console.error(updErr); showToast('Ошибка обновления', true); return; }
+    }
+
+    showToast(`Начислено ${amount} TON игроку ${id}`);
+    document.getElementById('admin-balance-id').value = '';
+    document.getElementById('admin-balance-amount').value = '';
+    if (Number(id) === MY_ID) {
+      user.balance = Number(user.balance || 0) + amount;
+      updateBalance();
+    }
+  }
+
+  async function adminGiveServer() {
+    if (!isAdmin) return;
+    const id = Number(document.getElementById('admin-server-id').value.trim());
+    const type = document.getElementById('admin-server-type').value;
+    const num = parseInt(document.getElementById('admin-server-num').value, 10);
+    if (!id || !serverData[type] || !num || num < 1 || num > 10) { showToast('Проверьте данные', true); return; }
+
+    const item = serverData[type].items[num - 1];
+    const serverKey = type + '_' + num;
+
+    // проверяем, есть ли уже
+    const { data: existing } = await db.from('servers').select('id').eq('user_id', id).eq('server_key', serverKey).maybeSingle();
+    if (existing) { showToast('Уже есть', true); return; }
+
+    const { error } = await db.from('servers').insert({
+      user_id: id, server_key: serverKey,
+      type, n: num, price: 0, month: item.month,
+      rented_at: Date.now(), paid: 0
+    });
+    if (error) { console.error(error); showToast('Ошибка', true); return; }
+    showToast(`Выдан сервер ${serverData[type].title} #${num} игроку ${id}`);
+    if (id === MY_ID) { await loadServers(); updateBalance(); }
+  }
+
+  async function adminClearServers() {
+    if (!isAdmin) return;
+    await db.from('servers').delete().eq('user_id', MY_ID);
+    rented = [];
+    updateBalance();
+    showToast('Сервера удалены');
+  }
+
+  // ===== СТАРТ =====
+  async function start() {
+    await initUser();
+    if (!user) {
+      document.getElementById('loading').textContent = 'Не удалось войти';
+      return;
+    }
+    await loadServers();
+    await removeExpiredServers();
+    await checkDailyReset();
+    await accrueIncome();
+    updateCounter();
+    updateBalance();
+    updateProfile();
+    document.getElementById('loading').style.display = 'none';
+
+    if (isAdmin) {
+      const profileTitle = document.getElementById('profile-title');
+      let adminTapCount = 0;
+      if (profileTitle) {
+        profileTitle.addEventListener('click', () => {
+          adminTapCount++;
+          if (adminTapCount >= 5) { adminTapCount = 0; showPage('admin'); }
+        });
+      }
+    }
+
+    setInterval(async () => {
+      await checkDailyReset();
+      await removeExpiredServers();
+      await accrueIncome();
+      updateBalance();
+      updateCounter();
+    }, 60000);
+  }
+
+  document.addEventListener('visibilitychange', async () => {
+    if (!document.hidden && user) {
+      await accrueIncome();
+      updateBalance();
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    if (document.getElementById('page-server-chart').classList.contains('active')) drawChart();
+  });
+
+  start();
+</script>
+</body>
+</html>
