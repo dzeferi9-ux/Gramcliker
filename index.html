@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TON Clicker</title>
+<title>Gram Cliker</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -79,6 +79,7 @@
   .money-btn:active { transform: scale(.97); }
   .my-servers-btn { width: 100%; max-width: 380px; padding: 14px 0; border-radius: 16px; background: linear-gradient(160deg,#2f7bff,#1e56c9); border: 1px solid rgba(120,180,255,.6); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; margin-bottom: 12px; }
   .upgrade-btn { width: 100%; max-width: 380px; padding: 14px 0; border-radius: 16px; background: rgba(47,123,255,.15); border: 1px solid rgba(47,123,255,.45); color: #cfe3ff; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .admin-open-btn { width: 100%; max-width: 380px; margin-top: 12px; padding: 14px 0; border-radius: 16px; background: linear-gradient(160deg,#d9a23a,#a8741a); border: 1px solid rgba(255,220,120,.6); color: #1a1206; font-size: 15px; font-weight: 800; cursor: pointer; }
   .upgrade-item { width: 100%; max-width: 380px; display: flex; justify-content: space-between; align-items: center; padding: 14px; border-radius: 16px; background: rgba(16,38,77,.75); border: 1px solid rgba(47,123,255,.25); margin-bottom: 10px; }
   .upgrade-info { display: flex; flex-direction: column; gap: 4px; }
   .upgrade-name { font-size: 14px; font-weight: 700; }
@@ -197,6 +198,7 @@
     </div>
     <button class="my-servers-btn" onclick="openMyServers()">Мои сервера</button>
     <button class="upgrade-btn" onclick="openUpgrades()">Улучшения</button>
+    <button class="admin-open-btn" id="admin-open-btn" style="display:none;" onclick="showPage('admin')">АДМИН-ПАНЕЛЬ</button>
   </div>
 
   <div class="page" id="page-upgrades">
@@ -353,8 +355,8 @@
   const isAdmin = MY_ID === ADMIN_ID;
 
   // ===== STATE =====
-  let user = null;          // строка из таблицы users
-  let rented = [];          // строки из таблицы servers
+  let user = null;
+  let rented = [];
   let pendingRent = null;
   let currentChartServer = null;
 
@@ -404,7 +406,6 @@
   async function initUser() {
     if (!MY_ID) { showToast('Открой через Telegram', true); return; }
 
-    // пытаемся найти
     let { data, error } = await db.from('users').select('*').eq('id', MY_ID).maybeSingle();
     if (error) { console.error(error); showToast('Ошибка БД', true); return; }
 
@@ -486,7 +487,6 @@
     }
   }
 
-  // удаляет сервера старше 30 дней
   async function removeExpiredServers() {
     const now = Date.now();
     const expired = rented.filter(s => now - Number(s.rented_at) >= 30 * DAY);
@@ -536,6 +536,11 @@
       if (avatarEl && u.photo_url) avatarEl.innerHTML = `<img src="${u.photo_url}" alt="">`;
       else if (avatarEl) avatarEl.textContent = (u.first_name || 'П')[0].toUpperCase();
     }
+  }
+
+  function showAdminButton() {
+    const btn = document.getElementById('admin-open-btn');
+    if (btn && isAdmin) btn.style.display = 'block';
   }
 
   function updateUpgradeUI() {
@@ -658,7 +663,7 @@
 
     if (error) {
       console.error(error);
-      user.balance += pendingRent.price; // откат
+      user.balance += pendingRent.price;
       await saveUser({ balance: user.balance });
       showToast('Ошибка аренды', true);
       closeModal('rent-modal');
@@ -916,6 +921,9 @@
   async function testAddBalance(amount) {
     if (!isAdmin) return;
     await saveUser({ bonus_balance: Number(user.bonus_balance || 0) + amount });
+    user.balance = Number(user.balance || 0) + amount;
+    await saveUser({ balance: user.balance });
+    updateBalance();
     showToast(`+${amount} TON (тест)`);
   }
 
@@ -925,12 +933,10 @@
     const amount = parseFloat(document.getElementById('admin-balance-amount').value);
     if (!id || !amount || isNaN(amount)) { showToast('Заполните ID и сумму', true); return; }
 
-    // начисляем в поле balance любому игроку
     const { data: target, error: getErr } = await db.from('users').select('*').eq('id', Number(id)).maybeSingle();
     if (getErr) { console.error(getErr); showToast('Ошибка БД', true); return; }
 
     if (!target) {
-      // создаём игрока, если его нет
       const { error: insErr } = await db.from('users').insert({
         id: Number(id),
         balance: amount,
@@ -964,7 +970,6 @@
     const item = serverData[type].items[num - 1];
     const serverKey = type + '_' + num;
 
-    // проверяем, есть ли уже
     const { data: existing } = await db.from('servers').select('id').eq('user_id', id).eq('server_key', serverKey).maybeSingle();
     if (existing) { showToast('Уже есть', true); return; }
 
@@ -1000,18 +1005,8 @@
     updateCounter();
     updateBalance();
     updateProfile();
+    showAdminButton();
     document.getElementById('loading').style.display = 'none';
-
-    if (isAdmin) {
-      const profileTitle = document.getElementById('profile-title');
-      let adminTapCount = 0;
-      if (profileTitle) {
-        profileTitle.addEventListener('click', () => {
-          adminTapCount++;
-          if (adminTapCount >= 5) { adminTapCount = 0; showPage('admin'); }
-        });
-      }
-    }
 
     setInterval(async () => {
       await checkDailyReset();
